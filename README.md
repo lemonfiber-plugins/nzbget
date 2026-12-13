@@ -8,7 +8,7 @@ Without it: No Usenet downloads.
 
 This repository holds NZBGet's manifest and the adapter that speaks
 lemonfiber's `download.usenet` contract in front of NZBGet: a Rust crate built
-on the core's adapter kit, into the image `ghcr.io/lemonfiber/nzbget-adapter`,
+on the core's adapter kit, into the image `ghcr.io/lemonfiber-plugins/nzbget`,
 published from every commit on `main` and from each tag the release train cuts.
 The adapter asks NZBGet's JSON-RPC API for its queue, its rate, its schedule,
 its categories and its news servers, and changes them through the same API.
