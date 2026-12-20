@@ -1,0 +1,10 @@
+{
+  "recorded_from": "lscr.io/linuxserver/nzbget@sha256:cb1044e2ae4ba95dd2f2b26b5501ee308880ec9ce94240b51110752e82106977",
+  "note": "An NZBGet given the conformance login takes it: the adapter answers only once the configuration NZBGet runs with holds that login.",
+  "request": {"method": "POST", "path": "/lemonfiber/download.usenet/v1/set_provider", "accept": "application/json"},
+  "response": {
+    "status": 200,
+    "headers": {"content-type": "application/json"},
+    "body_starts_with": "null"
+  }
+}
