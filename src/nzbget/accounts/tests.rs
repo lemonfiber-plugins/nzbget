@@ -1,7 +1,9 @@
 use lemonfiber_manifest::Date;
-use lemonfiber_ports::service::{UsenetAccount, UsenetAccounts};
+use lemonfiber_ports::service::{
+    Failure, ProviderAt, ProviderLogin, UsenetAccount, UsenetAccounts,
+};
 
-use super::super::tests::{answer, client, methods};
+use super::super::tests::{answer, calls, client, methods};
 
 const SERVERS: &str = r#"[
     {"Name":"Server1.Active","Value":"yes"},{"Name":"Server1.Name","Value":"Provider One"},
@@ -45,6 +47,7 @@ async fn each_server_is_an_account_with_what_nzbget_measured_pulling_from_it() {
                 ],
                 expires_on: None,
                 standing: None,
+                at: None,
             },
             UsenetAccount {
                 name: "backup.example".to_owned(),
@@ -54,6 +57,7 @@ async fn each_server_is_an_account_with_what_nzbget_measured_pulling_from_it() {
                 daily: Vec::new(),
                 expires_on: None,
                 standing: None,
+                at: None,
             },
         ])
     );
@@ -70,4 +74,173 @@ async fn a_client_given_no_server_holds_no_account_and_one_unread_is_a_failure()
         .accounts()
         .await
         .is_err());
+}
+
+const HELD: &str = r#"[
+    {"Name":"Server1.Active","Value":"yes"},{"Name":"Server1.Name","Value":"Block"},
+    {"Name":"Server1.Host","Value":"news.example"},{"Name":"Server1.Port","Value":"563"},
+    {"Name":"Server1.Encryption","Value":"yes"},{"Name":"Server1.Username","Value":"someone"},
+    {"Name":"Server1.Password","Value":"the-password"},{"Name":"Server1.Connections","Value":"20"},
+    {"Name":"Server2.Host","Value":"backup.example"},{"Name":"Server2.Port","Value":"many"}]"#;
+
+const STATUS: &str = r#"{"DownloadPaused":false,"DownloadLimit":0}"#;
+
+fn login(host: &str) -> ProviderLogin {
+    ProviderLogin {
+        host: host.to_owned(),
+        port: 563,
+        tls: true,
+        username: "someone".to_owned(),
+        password: "the-password".to_owned(),
+    }
+}
+
+fn saved(http: &lemonfiber_fixtures::http::Fake) -> Option<serde_json::Value> {
+    calls(http)
+        .into_iter()
+        .find(|(method, _)| method == "saveconfig")
+        .map(|(_, params)| params)
+}
+
+async fn reached(servers: &str) -> Vec<Option<ProviderAt>> {
+    let (nzbget, _) = client(vec![(200, &answer(servers)), (200, &answer("[]"))]);
+    nzbget
+        .accounts()
+        .await
+        .unwrap_or_default()
+        .into_iter()
+        .map(|account| account.at)
+        .collect()
+}
+
+#[tokio::test]
+async fn each_server_says_where_and_as_whom_it_is_reached() {
+    assert_eq!(
+        reached(HELD).await,
+        vec![
+            Some(ProviderAt {
+                host: "news.example".to_owned(),
+                port: 563,
+                tls: true,
+                username: "someone".to_owned(),
+            }),
+            None,
+        ]
+    );
+    let unhosted = r#"[{"Name":"Server1.Host","Value":" "},{"Name":"Server1.Port","Value":"563"}]"#;
+    assert_eq!(reached(unhosted).await, vec![None]);
+}
+
+#[tokio::test]
+async fn a_login_already_held_is_written_nothing_and_nzbget_is_not_reloaded() {
+    let (nzbget, http) = client(vec![(200, &answer(HELD))]);
+    assert!(nzbget
+        .set_provider(&login("news.example"), 12)
+        .await
+        .is_ok());
+    assert_eq!(methods(&http), ["config"]);
+}
+
+#[tokio::test]
+async fn the_server_at_the_host_is_set_in_place_keeping_the_rest_of_it() {
+    let after = HELD.replace("\"Value\":\"563\"", "\"Value\":\"443\"");
+    let (nzbget, http) = client(vec![
+        (200, &answer(HELD)),
+        (200, &answer(HELD)),
+        (200, &answer(STATUS)),
+        (200, &answer("true")),
+        (200, &answer("true")),
+        (200, &answer(&after)),
+    ]);
+    let set = nzbget
+        .set_provider(
+            &ProviderLogin {
+                port: 443,
+                ..login("NEWS.example")
+            },
+            12,
+        )
+        .await;
+    assert!(set.is_ok(), "{set:?}");
+    let wrote = saved(&http);
+    assert_eq!(
+        wrote,
+        Some(serde_json::json!([[
+            {"Name":"Server1.Active","Value":"yes"},{"Name":"Server1.Name","Value":"Block"},
+            {"Name":"Server1.Host","Value":"NEWS.example"},{"Name":"Server1.Port","Value":"443"},
+            {"Name":"Server1.Encryption","Value":"yes"},{"Name":"Server1.Username","Value":"someone"},
+            {"Name":"Server1.Password","Value":"the-password"},{"Name":"Server1.Connections","Value":"20"},
+            {"Name":"Server2.Host","Value":"backup.example"},{"Name":"Server2.Port","Value":"many"},
+            {"Name":"DownloadRate","Value":"0"}
+        ]]))
+    );
+}
+
+#[tokio::test]
+async fn a_server_at_a_new_host_is_added_active_and_read_back() {
+    let added = r#"[
+        {"Name":"Server1.Host","Value":"news.provider.test"},{"Name":"Server1.Port","Value":"563"},
+        {"Name":"Server1.Encryption","Value":"yes"},{"Name":"Server1.Username","Value":"someone"},
+        {"Name":"Server1.Password","Value":"the-password"}]"#;
+    let (nzbget, http) = client(vec![
+        (200, &answer("[]")),
+        (200, &answer("[]")),
+        (200, &answer(STATUS)),
+        (200, &answer("true")),
+        (200, &answer("true")),
+        (200, &answer(added)),
+    ]);
+    let set = nzbget.set_provider(&login("news.provider.test"), 12).await;
+    assert!(set.is_ok(), "{set:?}");
+    assert_eq!(
+        methods(&http),
+        [
+            "config",
+            "loadconfig",
+            "status",
+            "saveconfig",
+            "reload",
+            "config"
+        ]
+    );
+    assert_eq!(
+        saved(&http),
+        Some(serde_json::json!([[
+            {"Name":"Server1.Active","Value":"yes"},{"Name":"Server1.Name","Value":"news.provider.test"},
+            {"Name":"Server1.Connections","Value":"12"},
+            {"Name":"Server1.Host","Value":"news.provider.test"},{"Name":"Server1.Port","Value":"563"},
+            {"Name":"Server1.Encryption","Value":"yes"},{"Name":"Server1.Username","Value":"someone"},
+            {"Name":"Server1.Password","Value":"the-password"},
+            {"Name":"DownloadRate","Value":"0"}
+        ]]))
+    );
+}
+
+#[tokio::test]
+async fn a_connection_count_outside_the_range_is_refused_before_anything_is_asked() {
+    for outside in [0, 501] {
+        let (nzbget, http) = client(vec![(200, &answer("[]"))]);
+        let set = nzbget.set_provider(&login("news.example"), outside).await;
+        assert!(
+            matches!(&set, Err(Failure::Refused { detail, .. }) if detail.contains("connections")),
+            "{set:?}"
+        );
+        assert_eq!(methods(&http), Vec::<String>::new());
+    }
+}
+
+#[tokio::test]
+async fn nothing_is_written_where_the_servers_cannot_be_read() {
+    let (nzbget, http) = client(vec![(503, "")]);
+    assert!(nzbget
+        .set_provider(&login("news.example"), 12)
+        .await
+        .is_err());
+    assert_eq!(methods(&http), ["config"]);
+    let (nzbget, http) = client(vec![(200, &answer("[]")), (503, "")]);
+    assert!(nzbget
+        .set_provider(&login("news.example"), 12)
+        .await
+        .is_err());
+    assert_eq!(methods(&http), ["config", "loadconfig"]);
 }

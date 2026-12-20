@@ -11,7 +11,7 @@
 
 NZBGet as a first-party lemonfiber plugin: `plugin.toml`, its starting file
 `config/nzbget/nzbget.conf`, and the adapter that speaks the
-`download.usenet@1` contract in front of NZBGet, the second Usenet client, which
+`download.usenet@1.1` contract in front of NZBGet, the second Usenet client, which
 stands in for SABnzbd where `F14-R31` proves `download.usenet` by a substitute.
 The adapter is the Rust crate at the root, built on `lemonfiber-adapter-kit` from
 the core at the commit `Cargo.toml` pins, into the image the `Dockerfile` builds.
