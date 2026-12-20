@@ -102,18 +102,21 @@ fn saved(http: &lemonfiber_fixtures::http::Fake) -> Option<serde_json::Value> {
         .map(|(_, params)| params)
 }
 
-#[tokio::test]
-async fn each_server_says_where_and_as_whom_it_is_reached() {
-    let (nzbget, _) = client(vec![(200, &answer(HELD)), (200, &answer("[]"))]);
-    let held: Vec<Option<ProviderAt>> = nzbget
+async fn reached(servers: &str) -> Vec<Option<ProviderAt>> {
+    let (nzbget, _) = client(vec![(200, &answer(servers)), (200, &answer("[]"))]);
+    nzbget
         .accounts()
         .await
         .unwrap_or_default()
         .into_iter()
         .map(|account| account.at)
-        .collect();
+        .collect()
+}
+
+#[tokio::test]
+async fn each_server_says_where_and_as_whom_it_is_reached() {
     assert_eq!(
-        held,
+        reached(HELD).await,
         vec![
             Some(ProviderAt {
                 host: "news.example".to_owned(),
@@ -124,6 +127,8 @@ async fn each_server_says_where_and_as_whom_it_is_reached() {
             None,
         ]
     );
+    let unhosted = r#"[{"Name":"Server1.Host","Value":" "},{"Name":"Server1.Port","Value":"563"}]"#;
+    assert_eq!(reached(unhosted).await, vec![None]);
 }
 
 #[tokio::test]
