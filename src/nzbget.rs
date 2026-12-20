@@ -101,6 +101,7 @@ impl Nzbget {
             ],
             body: Some(json!({ "method": method, "params": params }).to_string()),
             pinned: None,
+            deadline: None,
         };
         let response = self.endpoint.send(&request).await?;
         let answered: Answered<T> = self.endpoint.decode(&response, whenever)?;
