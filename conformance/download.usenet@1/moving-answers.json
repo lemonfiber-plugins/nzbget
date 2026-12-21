@@ -1,5 +1,5 @@
 {
-  "recorded_from": "lscr.io/linuxserver/nzbget@sha256:cb1044e2ae4ba95dd2f2b26b5501ee308880ec9ce94240b51110752e82106977",
+  "recorded_from": "lscr.io/linuxserver/nzbget@sha256:e9e77ee1f651ed67d1b05dac6dbbac0e07ef59d0fde0a18b82f11ca5475bcd47",
   "note": "How fast it is moving with nothing queued: nothing down, and no upload to measure.",
   "request": {"method": "POST", "path": "/lemonfiber/download.usenet/v1/moving", "accept": "application/json"},
   "response": {
