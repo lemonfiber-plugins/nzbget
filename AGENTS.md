@@ -23,7 +23,7 @@ train's tag.
 against a throwaway NZBGet at the digest `plugin.toml` pins and the adapter
 it pins; CI takes every recording again with the adapter built from this tree.
 Re-record whenever the adapter's answers or either digest change.
-`tests/conformance.rs` reads every recording with the core's own client.
+`tests/conformance.rs` holds every recording to the judge the core reads them with.
 
 The adapter asks NZBGet's JSON-RPC API at `/jsonrpc`, signed in with the control
 account lemonfiber minted. NZBGet takes up a changed setting only on a reload,
