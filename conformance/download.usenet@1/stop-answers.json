@@ -1,5 +1,5 @@
 {
-  "recorded_from": "lscr.io/linuxserver/nzbget@sha256:e9e77ee1f651ed67d1b05dac6dbbac0e07ef59d0fde0a18b82f11ca5475bcd47",
+  "recorded_from": "lscr.io/linuxserver/nzbget@sha256:481dd915f49ab3f83cc3b139d3b5f9e2464fcac0f20f82fe947263b73b0e9c97",
   "note": "The downloader paused, and DownloadPaused read back to confirm it stopped.",
   "request": {"method": "POST", "path": "/lemonfiber/download.usenet/v1/stop", "accept": "application/json"},
   "response": {
