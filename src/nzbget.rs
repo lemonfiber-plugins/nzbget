@@ -17,12 +17,15 @@ use tokio::sync::Mutex;
 
 use crate::credential::{Credential, Holding};
 
+use refusal::Refusal;
+
 mod accounts;
 mod fetching;
 mod filing;
 mod landing;
 mod metering;
 mod queue;
+mod refusal;
 mod scheduling;
 mod settings;
 mod throttling;
@@ -33,6 +36,8 @@ pub const SERVICE: &str = "nzbget";
 const SETTLING: Duration = Duration::from_millis(500);
 
 const RPC: &str = "/jsonrpc";
+
+const REFUSED: u16 = 401;
 
 const VERSION: &str = "version";
 
@@ -54,6 +59,7 @@ pub struct Nzbget {
     held: Arc<dyn Holding>,
     settling: Duration,
     writing: Mutex<()>,
+    refusal: Refusal,
 }
 
 impl Nzbget {
@@ -65,6 +71,7 @@ impl Nzbget {
             held,
             settling: SETTLING,
             writing: Mutex::new(()),
+            refusal: Refusal::default(),
         }
     }
 
@@ -89,6 +96,12 @@ impl Nzbget {
         })
     }
 
+    fn is_refused(&self) -> bool {
+        self.held
+            .credential()
+            .is_ok_and(|credential| self.refusal.is(presented(&credential)))
+    }
+
     async fn call<T: DeserializeOwned>(
         &self,
         method: &str,
@@ -108,6 +121,11 @@ impl Nzbget {
             deadline: None,
         };
         let response = self.endpoint.send(&request).await?;
+        if response.status == REFUSED {
+            self.refusal.keep(presented(&credential));
+        } else if response.is_success() {
+            self.refusal.forget();
+        }
         let answered: Answered<T> = self.endpoint.decode(&response, whenever)?;
         match (answered.result, answered.error) {
             (Some(result), None) => Ok(result),
@@ -138,6 +156,10 @@ impl Nzbget {
         )
         .await
     }
+}
+
+fn presented(credential: &Credential) -> (&str, &str) {
+    (credential.username.as_str(), credential.password.as_str())
 }
 
 fn authorization(credential: &Credential) -> String {

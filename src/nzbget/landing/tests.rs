@@ -1,6 +1,11 @@
+use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
-use super::super::tests::{answer, calls, client, methods};
+use lemonfiber_fixtures::http::{Answer, Fake};
+
+use super::super::tests::{account, answer, calls, client, methods, BASE};
+use super::super::Nzbget;
+use crate::credential::{Credential, Holding};
 
 const STARTED_WITH: &str = r#"[
     {"Name":"DestDir","Value":"/config/downloads/complete"},
@@ -17,6 +22,10 @@ const BELOW: &str = r#"[
 const CHOSEN: &str = r#"[
     {"Name":"DestDir","Value":"/data/mine"},
     {"Name":"InterDir","Value":"/config/downloads/incomplete"}]"#;
+
+const A_MOMENT: Duration = Duration::from_millis(1);
+
+const LONG_AFTER: Duration = Duration::from_millis(100);
 
 const STATE: &str = r#"{"DownloadPaused":false,"DownloadLimit":0}"#;
 
@@ -89,4 +98,56 @@ async fn it_looks_again_until_nzbget_can_be_asked_and_nothing_is_left_to_change(
     let (nzbget, http) = client(vec![(500, ""), (200, &answer(BELOW))]);
     nzbget.landing(Duration::from_millis(1)).await;
     assert_eq!(methods(&http), ["config", "config"]);
+}
+
+struct Changing(Mutex<Credential>);
+
+impl Holding for Changing {
+    fn credential(&self) -> Result<Credential, String> {
+        Ok(self
+            .0
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .clone())
+    }
+}
+
+#[tokio::test]
+async fn an_account_nzbget_refused_is_not_presented_again() {
+    let (nzbget, http) = client(vec![(401, "")]);
+    let looking = tokio::time::timeout(LONG_AFTER, nzbget.landing(A_MOMENT));
+    assert!(looking.await.is_err());
+    assert_eq!(methods(&http), ["config"]);
+}
+
+#[tokio::test]
+async fn it_looks_again_once_another_account_is_held() {
+    let http = Fake::in_turn(vec![
+        Answer::reply(401, ""),
+        Answer::reply(200, answer(BELOW)),
+    ]);
+    let held = Arc::new(Changing(Mutex::new(account())));
+    let nzbget = Nzbget::new(http.clone(), BASE, held.clone());
+    let looking = tokio::time::timeout(LONG_AFTER, nzbget.landing(A_MOMENT));
+    assert!(looking.await.is_err());
+    *held.0.lock().unwrap_or_else(PoisonError::into_inner) = Credential {
+        password: "another".to_owned(),
+        ..account()
+    };
+    nzbget.landing(A_MOMENT).await;
+    assert_eq!(methods(&http), ["config", "config"]);
+}
+
+#[tokio::test]
+async fn it_looks_again_once_nzbget_took_the_account_from_somebody_who_asked() {
+    let (nzbget, http) = client(vec![
+        (401, ""),
+        (200, &answer(r#""26.3""#)),
+        (200, &answer(BELOW)),
+    ]);
+    let looking = tokio::time::timeout(LONG_AFTER, nzbget.landing(A_MOMENT));
+    assert!(looking.await.is_err());
+    assert!(nzbget.answers().await);
+    nzbget.landing(A_MOMENT).await;
+    assert_eq!(methods(&http), ["config", "version", "config"]);
 }
