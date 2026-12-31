@@ -55,6 +55,7 @@ async fn provide(nzbget: &Nzbget, login: &ProviderLogin, connections: u32) -> Re
             PROVIDER_CONNECTIONS.end()
         )));
     }
+    let _writing = nzbget.writing.lock().await;
     let running = nzbget.live("the Usenet accounts could not be read").await?;
     if holds(&running, login) {
         return Ok(());

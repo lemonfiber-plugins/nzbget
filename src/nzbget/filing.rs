@@ -30,6 +30,7 @@ impl Filing for Nzbget {
                 misshapen.category, misshapen.folder
             )));
         }
+        let _writing = self.writing.lock().await;
         let running = self.live("the categories could not be read").await?;
         if holds(&running, folders) {
             return Ok(());

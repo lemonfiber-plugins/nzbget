@@ -13,12 +13,14 @@ use lemonfiber_ports::service::Failure;
 use serde::de::DeserializeOwned;
 use serde::Deserialize;
 use serde_json::{json, Value};
+use tokio::sync::Mutex;
 
 use crate::credential::{Credential, Holding};
 
 mod accounts;
 mod fetching;
 mod filing;
+mod landing;
 mod metering;
 mod queue;
 mod scheduling;
@@ -51,6 +53,7 @@ pub struct Nzbget {
     endpoint: Endpoint,
     held: Arc<dyn Holding>,
     settling: Duration,
+    writing: Mutex<()>,
 }
 
 impl Nzbget {
@@ -61,6 +64,7 @@ impl Nzbget {
             endpoint: Endpoint::new(http, base, SERVICE),
             held,
             settling: SETTLING,
+            writing: Mutex::new(()),
         }
     }
 

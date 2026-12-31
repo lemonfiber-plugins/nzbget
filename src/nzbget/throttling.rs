@@ -43,6 +43,7 @@ impl Throttling for Nzbget {
         }
         let turns = turns(wanted);
         let figure = kilobytes(wanted.active.down);
+        let _writing = self.writing.lock().await;
         let saved = self.saved("the settings could not be read").await?;
         let mut next = saved.clone();
         if turns.is_empty() {
