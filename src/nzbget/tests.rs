@@ -170,3 +170,14 @@ fn a_size_in_two_halves_is_joined_and_one_too_large_is_held_at_the_most() {
     assert_eq!(bytes(0, 1 << 32), u64::MAX);
     assert_eq!(bytes(u64::MAX, u64::from(u32::MAX)), u64::MAX);
 }
+
+#[tokio::test]
+async fn an_answer_that_is_no_success_repeats_no_password() {
+    let word = account().password;
+    for status in [400, 401, 500] {
+        let (nzbget, http) = client(vec![(status, &format!("lemonfiber / {word}"))]);
+        let said = format!("{:?}", nzbget.pulling().await);
+        assert_eq!(http.requests().len(), 1, "{status}");
+        assert!(!said.contains(&word), "{said}");
+    }
+}

@@ -8,7 +8,7 @@ use base64::engine::general_purpose::STANDARD;
 use base64::Engine as _;
 use lemonfiber_adapter_kit::endpoint::Endpoint;
 use lemonfiber_manifest::Date;
-use lemonfiber_ports::http::{Http, Method, Request};
+use lemonfiber_ports::http::{Http, Method, Request, Response};
 use lemonfiber_ports::service::Failure;
 use serde::de::DeserializeOwned;
 use serde::Deserialize;
@@ -126,6 +126,7 @@ impl Nzbget {
         } else if response.is_success() {
             self.refusal.forget();
         }
+        let response = without_its_words(response);
         let answered: Answered<T> = self.endpoint.decode(&response, whenever)?;
         match (answered.result, answered.error) {
             (Some(result), None) => Ok(result),
@@ -222,6 +223,15 @@ impl Volume {
             })
             .collect()
     }
+}
+
+/// `response`, its body left out where it is no success: every request carries the password, which
+/// such an answer may repeat.
+fn without_its_words(mut response: Response) -> Response {
+    if !response.is_success() {
+        response.body.clear();
+    }
+    response
 }
 
 #[cfg(test)]
