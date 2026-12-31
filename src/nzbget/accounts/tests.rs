@@ -1,9 +1,13 @@
+use std::sync::Arc;
+
+use lemonfiber_adapter_kit::testing::{asked, KEY};
 use lemonfiber_manifest::Date;
 use lemonfiber_ports::service::{
     Failure, ProviderAt, ProviderLogin, UsenetAccount, UsenetAccounts,
 };
 
 use super::super::tests::{answer, calls, client, methods};
+use crate::adapter::kit;
 
 const SERVERS: &str = r#"[
     {"Name":"Server1.Active","Value":"yes"},{"Name":"Server1.Name","Value":"Provider One"},
@@ -279,11 +283,14 @@ async fn a_server_at_a_new_host_leaves_every_other_server_as_it_is() {
 
 #[tokio::test]
 async fn what_is_refused_names_neither_the_username_nor_the_password() {
-    for refusing in [
-        (500, "could not save someone / the-password"),
+    for (refusing, refused) in [
+        ((500, "could not save someone / the-password"), "HTTP 500"),
         (
-            200,
-            r#"{"version":"1.1","id":0,"error":{"code":3,"message":"could not save someone / the-password"}}"#,
+            (
+                200,
+                r#"{"version":"1.1","id":0,"error":{"code":3,"message":"could not save someone / the-password"}}"#,
+            ),
+            "the settings could not be written",
         ),
     ] {
         let (nzbget, http) = client(vec![
@@ -292,10 +299,19 @@ async fn what_is_refused_names_neither_the_username_nor_the_password() {
             (200, &answer(STATUS)),
             refusing,
         ]);
-        let set = nzbget.set_provider(&login("news.provider.test"), 12).await;
-        assert!(set.is_err());
+        let body = serde_json::json!({ "login": login("news.provider.test"), "connections": 12 });
+        let (status, answer) = asked(
+            kit(KEY.to_owned(), Arc::new(nzbget)).router(),
+            "POST",
+            "/lemonfiber/download.usenet/v1/set_provider",
+            Some(KEY),
+            &body.to_string(),
+        )
+        .await;
+        assert!(!status.is_success());
         assert!(saved(&http).is_some());
-        let said = format!("{set:?}");
+        let said = String::from_utf8_lossy(&answer).into_owned();
+        assert!(said.contains(refused), "{said}");
         assert!(
             !said.contains("someone") && !said.contains("the-password"),
             "{said}"

@@ -170,12 +170,12 @@ struct Held {
 
 impl Nzbget {
     /// The settings NZBGet is running with.
-    pub(super) async fn live(&self, whenever: &str) -> Result<Settings, Failure> {
+    pub(super) async fn live(&self, whenever: &'static str) -> Result<Settings, Failure> {
         self.call(LIVE, json!([]), whenever).await
     }
 
     /// The settings as NZBGet's settings file holds them, before any is resolved.
-    pub(super) async fn saved(&self, whenever: &str) -> Result<Settings, Failure> {
+    pub(super) async fn saved(&self, whenever: &'static str) -> Result<Settings, Failure> {
         self.call(SAVED, json!([]), whenever).await
     }
 
@@ -232,7 +232,7 @@ impl Nzbget {
         }
         Err(failed.unwrap_or_else(|| {
             self.endpoint
-                .refused("the settings were written and the client is running with others")
+                .refused_itself("the settings were written and the client is running with others")
         }))
     }
 }

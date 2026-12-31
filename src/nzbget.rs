@@ -39,6 +39,8 @@ const RPC: &str = "/jsonrpc";
 
 const REFUSED: u16 = 401;
 
+const NO_ACCOUNT: &str = "this adapter holds no account for NZBGet";
+
 const VERSION: &str = "version";
 
 const STATUS: &str = "status";
@@ -92,7 +94,7 @@ impl Nzbget {
     fn credential(&self) -> Result<Credential, Failure> {
         self.held.credential().map_err(|why| {
             self.endpoint
-                .refused(&format!("this adapter holds no account for NZBGet: {why}"))
+                .refused_after(NO_ACCOUNT, &self.endpoint.refused(&why))
         })
     }
 
@@ -106,7 +108,7 @@ impl Nzbget {
         &self,
         method: &str,
         params: Value,
-        whenever: &str,
+        whenever: &'static str,
     ) -> Result<T, Failure> {
         let credential = self.credential()?;
         let request = Request {
@@ -132,20 +134,25 @@ impl Nzbget {
             (Some(result), None) => Ok(result),
             (_, Some(error)) => Err(self
                 .endpoint
-                .refused(&format!("{whenever}: {}", error.message))),
+                .refused_after(whenever, &self.endpoint.refused(&error.message))),
             (None, None) => Err(self
                 .endpoint
-                .refused(&format!("{whenever}: the client answered nothing"))),
+                .refused_in_parts(&[whenever, ": the client answered nothing"])),
         }
     }
 
-    async fn asked(&self, method: &str, params: Value, whenever: &str) -> Result<(), Failure> {
+    async fn asked(
+        &self,
+        method: &str,
+        params: Value,
+        whenever: &'static str,
+    ) -> Result<(), Failure> {
         if self.call::<bool>(method, params, whenever).await? {
             Ok(())
         } else {
-            Err(self.endpoint.refused(&format!(
-                "{whenever}: the client answered that it would not"
-            )))
+            Err(self
+                .endpoint
+                .refused_in_parts(&[whenever, ": the client answered that it would not"]))
         }
     }
 
