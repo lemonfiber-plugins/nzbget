@@ -279,18 +279,26 @@ async fn a_server_at_a_new_host_leaves_every_other_server_as_it_is() {
 
 #[tokio::test]
 async fn what_is_refused_names_neither_the_username_nor_the_password() {
-    let (nzbget, http) = client(vec![
-        (200, &answer("[]")),
-        (200, &answer("[]")),
-        (200, &answer(STATUS)),
-        (500, "broken"),
-    ]);
-    let set = nzbget.set_provider(&login("news.provider.test"), 12).await;
-    assert!(set.is_err());
-    assert!(saved(&http).is_some());
-    let said = format!("{set:?}");
-    assert!(
-        !said.contains("someone") && !said.contains("the-password"),
-        "{said}"
-    );
+    for refusing in [
+        (500, "could not save someone / the-password"),
+        (
+            200,
+            r#"{"version":"1.1","id":0,"error":{"code":3,"message":"could not save someone / the-password"}}"#,
+        ),
+    ] {
+        let (nzbget, http) = client(vec![
+            (200, &answer("[]")),
+            (200, &answer("[]")),
+            (200, &answer(STATUS)),
+            refusing,
+        ]);
+        let set = nzbget.set_provider(&login("news.provider.test"), 12).await;
+        assert!(set.is_err());
+        assert!(saved(&http).is_some());
+        let said = format!("{set:?}");
+        assert!(
+            !said.contains("someone") && !said.contains("the-password"),
+            "{said}"
+        );
+    }
 }
