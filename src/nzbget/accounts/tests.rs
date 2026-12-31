@@ -226,7 +226,20 @@ async fn a_connection_count_outside_the_range_is_refused_before_anything_is_aske
         let (nzbget, http) = client(vec![(200, &answer("[]"))]);
         let set = nzbget.set_provider(&login("news.example"), outside).await;
         assert!(
-            matches!(&set, Err(Failure::Refused { detail, .. }) if detail.contains("connections")),
+            matches!(&set, Err(Failure::Refused { detail, .. }) if detail.contains("an account is given 1 to 500")),
+            "{set:?}"
+        );
+        assert_eq!(methods(&http), Vec::<String>::new());
+    }
+}
+
+#[tokio::test]
+async fn a_login_that_names_no_host_is_refused_before_anything_is_asked() {
+    for host in ["", " "] {
+        let (nzbget, http) = client(vec![(200, &answer("[]"))]);
+        let set = nzbget.set_provider(&login(host), 12).await;
+        assert!(
+            matches!(&set, Err(Failure::Refused { detail, .. }) if detail.contains("no host")),
             "{set:?}"
         );
         assert_eq!(methods(&http), Vec::<String>::new());

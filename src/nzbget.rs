@@ -39,7 +39,8 @@ const RPC: &str = "/jsonrpc";
 
 const REFUSED: u16 = 401;
 
-const NO_ACCOUNT: &str = "this adapter holds no account for NZBGet";
+const NO_ACCOUNT: &str =
+    "this adapter could not read the account lemonfiber keeps for NZBGet in upstream.json";
 
 const VERSION: &str = "version";
 
@@ -92,10 +93,9 @@ impl Nzbget {
     }
 
     fn credential(&self) -> Result<Credential, Failure> {
-        self.held.credential().map_err(|why| {
-            self.endpoint
-                .refused_after(NO_ACCOUNT, &self.endpoint.refused(&why))
-        })
+        self.held
+            .credential()
+            .map_err(|_| self.endpoint.refused_itself(NO_ACCOUNT))
     }
 
     fn is_refused(&self) -> bool {
