@@ -2,6 +2,7 @@ use std::sync::Arc;
 
 use axum::body::Body;
 use axum::http::{header, Request, StatusCode};
+use lemonfiber_adapter_kit::testing::unborne;
 use lemonfiber_contract::adapter::{about_path, ready_path, About};
 use lemonfiber_fixtures::http::{Answer, Fake};
 use tower::ServiceExt as _;
@@ -60,7 +61,7 @@ async fn answered(
 #[test]
 fn it_speaks_the_usenet_contract_and_names_the_release_its_recordings_were_taken_from() {
     let said = about();
-    assert_eq!(said.speaks, ["download.usenet@1.1"]);
+    assert_eq!(said.speaks, ["download.usenet@1.2"]);
     assert_eq!(said.upstream, UPSTREAM);
     assert_eq!(
         said.releases
@@ -68,6 +69,14 @@ fn it_speaks_the_usenet_contract_and_names_the_release_its_recordings_were_taken
             .map(|release| (release.version.as_str(), release.digest.as_str()))
             .collect::<Vec<_>>(),
         [(RELEASE, DIGEST)]
+    );
+}
+
+#[tokio::test]
+async fn it_answers_every_operation_it_says_it_offers_and_no_other() {
+    assert_eq!(
+        unborne(&kit(a_key(), nzbget(&Fake::silent())), &[]).await,
+        Vec::<String>::new()
     );
 }
 

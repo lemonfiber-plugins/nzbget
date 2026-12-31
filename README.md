@@ -17,11 +17,12 @@ them into NZBGet's starting `nzbget.conf` before NZBGet first starts, and into
 the adapter's `upstream.json`, and hands them to nothing else.
 
 A download you add yourself, without a category, lands in `downloads/complete`
-in your data folder, and is unfinished in `downloads/incomplete` until then.
-NZBGet keeps a folder you chose instead: change it in its settings, under Paths,
-as `DestDir` and `InterDir`. Where it still uses the folder it was first set up
-with, in its configuration directory, the adapter changes that once its queue is
-empty, and moves nothing that is already downloaded.
+in your data folder, and is unfinished in `downloads/incomplete` until then. To
+have other folders, change `DestDir` and `InterDir` in NZBGet's settings, under
+Paths; the adapter leaves a folder you chose as it is. Where NZBGet still names
+the folders in its configuration directory, the adapter sets these in their
+place once its queue is empty. What is already downloaded there stays there:
+move it yourself if you want it elsewhere.
 
 ## What is here
 
