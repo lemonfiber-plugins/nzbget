@@ -244,3 +244,53 @@ async fn nothing_is_written_where_the_servers_cannot_be_read() {
         .is_err());
     assert_eq!(methods(&http), ["config", "loadconfig"]);
 }
+
+#[tokio::test]
+async fn a_server_at_a_new_host_leaves_every_other_server_as_it_is() {
+    let added = HELD.replace(
+        "\n    {\"Name\":\"Server2.Host\"",
+        r#"
+        {"Name":"Server3.Host","Value":"news.provider.test"},{"Name":"Server3.Port","Value":"563"},
+        {"Name":"Server3.Encryption","Value":"yes"},{"Name":"Server3.Username","Value":"someone"},
+        {"Name":"Server3.Password","Value":"the-password"},
+        {"Name":"Server2.Host""#,
+    );
+    let (nzbget, http) = client(vec![
+        (200, &answer(HELD)),
+        (200, &answer(HELD)),
+        (200, &answer(STATUS)),
+        (200, &answer("true")),
+        (200, &answer("true")),
+        (200, &answer(&added)),
+    ]);
+    let set = nzbget.set_provider(&login("news.provider.test"), 12).await;
+    assert!(set.is_ok(), "{set:?}");
+    let held: Vec<serde_json::Value> = serde_json::from_str(HELD).unwrap_or_default();
+    let wrote = saved(&http);
+    let wrote = wrote
+        .as_ref()
+        .and_then(|params| params.get(0))
+        .and_then(serde_json::Value::as_array);
+    assert_eq!(
+        wrote.and_then(|all| all.get(..held.len())),
+        Some(held.as_slice())
+    );
+}
+
+#[tokio::test]
+async fn what_is_refused_names_neither_the_username_nor_the_password() {
+    let (nzbget, http) = client(vec![
+        (200, &answer("[]")),
+        (200, &answer("[]")),
+        (200, &answer(STATUS)),
+        (500, "broken"),
+    ]);
+    let set = nzbget.set_provider(&login("news.provider.test"), 12).await;
+    assert!(set.is_err());
+    assert!(saved(&http).is_some());
+    let said = format!("{set:?}");
+    assert!(
+        !said.contains("someone") && !said.contains("the-password"),
+        "{said}"
+    );
+}
