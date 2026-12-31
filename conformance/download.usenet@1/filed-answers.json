@@ -6,10 +6,10 @@
     "status": 200,
     "headers": {"content-type": "application/json"},
     "json": [
-      {"category": "movies", "folder": "/config/downloads/complete/movies"},
-      {"category": "tv", "folder": "/config/downloads/complete/tv"},
-      {"category": "music", "folder": "/config/downloads/complete/music"},
-      {"category": "books", "folder": "/config/downloads/complete/books"}
+      {"category": "movies", "folder": "/data/downloads/complete/movies"},
+      {"category": "tv", "folder": "/data/downloads/complete/tv"},
+      {"category": "music", "folder": "/data/downloads/complete/music"},
+      {"category": "books", "folder": "/data/downloads/complete/books"}
     ]
   }
 }
